@@ -145,6 +145,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .plan { list-style: none; padding: 0; margin: 0; }
 .plan li { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; gap: 10px; }
 .plan li:first-child { border-top: 0; }
+.auto { margin-top: 6px; }
+.auto summary { color: var(--accent); cursor: pointer; padding: 4px 0; }
 .steps-howto { padding-left: 18px; }
 .steps-howto li { margin-bottom: 6px; }
 

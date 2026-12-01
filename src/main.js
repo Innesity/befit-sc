@@ -98,12 +98,19 @@ function renderToday() {
     <div class="row-between"><h2>👟 Pași</h2><span><b>${d.steps == null ? "—" : fmt(d.steps)}</b> / ${fmt(t.steps)}</span></div>
     <div class="bar-track"><div class="bar-fill steps" style="width:${Math.min(((d.steps || 0) / t.steps) * 100, 100)}%"></div></div>
     ${d.steps ? `<p class="muted small">≈ ${fmt(stepKcal(d.steps, w))} kcal arse prin mers (deja incluse în necesarul tău zilnic).</p>` : ""}
-    <div class="btns">
-      <a class="btn" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">Citește din Health</a>
-      <button class="btn" id="pasteSteps">Lipește pașii</button>
-      <button class="btn ghost" id="manualSteps">Manual</button>
-    </div>
-    <p class="muted small">„Citește din Health” rulează scurtătura „${SHORTCUT_NAME}”, care copiază pașii de azi. Revino apoi aici și apasă „Lipește pașii”. Vezi Setări → Pași din Health.</p>
+    <form class="row2" id="stepsForm">
+      <input id="stepsIn" type="number" inputmode="numeric" min="0" max="200000" placeholder="Pași de azi din Health" value="${d.steps ?? ""}" />
+      <button class="btn primary">Salvează</button>
+    </form>
+    <p class="muted small">Deschide aplicația Health → Pași și scrie aici numărul de azi.</p>
+    <details class="auto">
+      <summary class="small">Sau automat, cu o scurtătură iOS</summary>
+      <div class="btns">
+        <a class="btn" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">Citește din Health</a>
+        <button class="btn" id="pasteSteps">Lipește pașii</button>
+      </div>
+      <p class="muted small">„Citește din Health” rulează scurtătura „${SHORTCUT_NAME}”, care copiază pașii de azi. Revino apoi aici și apasă „Lipește pașii”. Cum creezi scurtătura: Setări → Pași din Health.</p>
+    </details>
   </section>
 
   <section class="card">
@@ -119,9 +126,13 @@ function renderToday() {
     })
   );
   $("#pasteSteps").addEventListener("click", pasteSteps);
-  $("#manualSteps").addEventListener("click", () => {
-    const v = prompt("Câți pași ai făcut azi?", d.steps ?? "");
-    if (v !== null && v.trim() !== "" && !isNaN(Number(v))) setSteps(Number(v));
+  $("#stepsForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("#stepsIn").value.trim();
+    const n = Number(v);
+    if (v === "" || !Number.isFinite(n) || n < 0 || n > 200000) return toast("Introdu un număr de pași valid.");
+    $("#stepsIn").blur();
+    setSteps(n);
   });
   $("#addMeal").addEventListener("click", () => go("adauga"));
   bindMeals(key);
@@ -529,7 +540,7 @@ function renderSettings() {
 
   <section class="card">
     <h2>Pași din Health</h2>
-    <p class="small">Aplicațiile web nu pot citi direct aplicația Health, așa că folosim o scurtătură. O creezi o singură dată:</p>
+    <p class="small">Cel mai simplu: scrii pașii manual pe ecranul Azi. Opțional, ca să nu-i mai tastezi, poți crea o singură dată o scurtătură care îi copiază din Health (aplicațiile web nu pot citi Health direct):</p>
     <ol class="small steps-howto">
       <li>Deschide aplicația <b>Scurtături</b> (Shortcuts) → <b>+</b>.</li>
       <li>Adaugă acțiunea <b>Găsește mostre de sănătate</b> (Find Health Samples): Tip = <b>Pași</b>, Dată de început = <b>Azi</b>.</li>
