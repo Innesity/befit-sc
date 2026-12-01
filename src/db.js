@@ -43,6 +43,33 @@ export function dayTotals(key = todayKey()) {
   return t;
 }
 
+/**
+ * Previously eaten foods and meals, built from history (no API calls needed to reuse them).
+ * Sorted by how often they were eaten, then by most recent.
+ */
+export function pastFoods() {
+  const items = new Map();
+  const meals = new Map();
+  const keys = Object.keys(data.days).sort(); // oldest -> newest, so newer values overwrite
+  for (const k of keys) {
+    for (const m of data.days[k].meals) {
+      const mk = m.title.trim().toLowerCase();
+      if (mk && m.items.length > 1) {
+        const prev = meals.get(mk);
+        meals.set(mk, { title: m.title, items: m.items, count: (prev?.count || 0) + 1, last: k, photoId: m.photo ? m.id : prev?.photoId });
+      }
+      for (const it of m.items) {
+        const ik = String(it.name || "").trim().toLowerCase();
+        if (!ik) continue;
+        const prev = items.get(ik);
+        items.set(ik, { ...it, count: (prev?.count || 0) + 1, last: k });
+      }
+    }
+  }
+  const sort = (a, b) => b.count - a.count || b.last.localeCompare(a.last);
+  return { items: [...items.values()].sort(sort), meals: [...meals.values()].sort(sort) };
+}
+
 export function currentWeight() {
   const w = [...data.weights].sort((a, b) => a.date.localeCompare(b.date));
   return w.length ? w[w.length - 1].kg : Number(data.profile?.startWeight) || null;

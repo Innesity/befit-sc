@@ -229,8 +229,17 @@ function renderAdd() {
     { kcal: 0, protein: 0, carbs: 0, fat: 0 }
   );
 
+  const past = db.pastFoods();
+  const hasPast = past.items.length > 0;
+
   view.innerHTML = `
   <header class="hdr"><h1>${draft.editing ? "Editează masa" : "Adaugă masă"}</h1></header>
+
+  ${hasPast ? `<section class="card">
+    <div class="row-between"><h2>↺ Consumate anterior</h2><span class="muted small">fără cost AI</span></div>
+    <input id="pastQ" type="search" placeholder="Caută (ex. iaurt, ouă…)" value="${esc(pastQuery)}" autocomplete="off" />
+    <div id="pastList">${pastHTML(past, pastQuery)}</div>
+  </section>` : ""}
 
   <section class="card">
     <label class="photo-drop ${draft.thumb ? "has" : ""}" id="photoDrop">
@@ -281,6 +290,28 @@ function renderAdd() {
       toast("Nu am putut citi imaginea.");
     }
   };
+  if (hasPast) {
+    $("#pastQ").addEventListener("input", (e) => {
+      pastQuery = e.target.value;
+      $("#pastList").innerHTML = pastHTML(past, pastQuery);
+    });
+    $("#pastList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-past]");
+      if (!b) return;
+      const [kind, idx] = b.dataset.past.split(":");
+      if (kind === "m") {
+        const m = past.meals[idx];
+        draft.items.push(...structuredClone(m.items).map(cleanItem));
+        if (!draft.title) draft.title = m.title;
+        toast(`Adăugat: ${m.title}`);
+      } else {
+        const it = past.items[idx];
+        draft.items.push(cleanItem(structuredClone(it)));
+        toast(`Adăugat: ${it.name} – poți ajusta gramajul mai jos`);
+      }
+      renderAdd();
+    });
+  }
   $("#cam").addEventListener("change", onFile);
   $("#lib").addEventListener("change", onFile);
   $("#fromLib").addEventListener("click", () => $("#lib").click());
@@ -320,6 +351,33 @@ function renderAdd() {
       renderAdd();
     });
   });
+}
+
+let pastQuery = "";
+
+const cleanItem = ({ name, grams, kcal, protein, carbs, fat, fiber }) => ({ name, grams, kcal, protein, carbs, fat, fiber: fiber || 0 });
+
+function pastHTML(past, q) {
+  const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const nq = norm(q.trim());
+  const match = (s) => !nq || norm(s).includes(nq);
+  const meals = past.meals.map((m, i) => ({ m, i })).filter(({ m }) => match(m.title) || m.items.some((it) => match(it.name)));
+  const items = past.items.map((it, i) => ({ it, i })).filter(({ it }) => match(it.name));
+  const lim = nq ? 30 : 8;
+  if (!meals.length && !items.length) return `<p class="muted small">Nimic găsit.</p>`;
+  const mealRows = meals.slice(0, nq ? 10 : 4).map(({ m, i }) => {
+    const k = m.items.reduce((a, x) => a + (+x.kcal || 0), 0);
+    const p = m.items.reduce((a, x) => a + (+x.protein || 0), 0);
+    return `<button class="past" data-past="m:${i}">
+      <span><b>${esc(m.title)}</b><small>masă întreagă · ${m.items.length} alimente · de ${m.count}×</small></span>
+      <span class="past-k">${fmt(k)} kcal<small>${fmt(p)}g P</small></span><span class="plus">＋</span></button>`;
+  });
+  const itemRows = items.slice(0, lim).map(({ it, i }) =>
+    `<button class="past" data-past="i:${i}">
+      <span><b>${esc(it.name)}</b><small>${fmt(it.grams)} g · de ${it.count}×</small></span>
+      <span class="past-k">${fmt(it.kcal)} kcal<small>${fmt(it.protein)}g P</small></span><span class="plus">＋</span></button>`
+  );
+  return mealRows.join("") + itemRows.join("");
 }
 
 function itemRow(it, i) {
@@ -368,6 +426,7 @@ async function saveMeal() {
   d.meals.sort((a, b) => a.time.localeCompare(b.time));
   db.save();
   draft = null;
+  pastQuery = "";
   toast("Masă salvată ✓");
   go("azi");
 }
